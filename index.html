@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Yunyi记账本" />
+  <title>Yunyi记账本 · 日元版</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #ffd6e8 0%, #e6e9ff 48%, #cceeff 100%);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Nunito', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: var(--bg-gradient);
+      background-attachment: fixed;
+      min-height: 100vh;
+      color: #4a4063;
+      margin: 0;
+      padding-bottom: 88px;
+    }
+    .font-cute { font-family: 'ZCOOL KuaiLe', 'Nunito', 'PingFang SC', sans-serif; letter-spacing: 0.5px; }
+    .glass {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px rgba(173, 150, 210, 0.14);
+    }
+    @keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px) scale(1.06); } }
+    @keyframes sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+    @keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(3deg); } }
+    @keyframes flutter { 0%, 100% { transform: scale(1) rotate(0deg); } 25% { transform: scale(1.1, 0.9) rotate(-6deg); } 75% { transform: scale(0.92, 1.08) rotate(6deg); } }
+    @keyframes squish { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.1, 0.9); } }
+    @keyframes wiggle { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+
+    .anim-hop { animation: hop 2.2s ease-in-out infinite; }
+    .anim-sway { animation: sway 2.8s ease-in-out infinite; }
+    .anim-float { animation: floaty 3.2s ease-in-out infinite; }
+    .anim-flutter { animation: flutter 2s ease-in-out infinite; }
+    .anim-squish { animation: squish 2.4s ease-in-out infinite; }
+    .anim-wiggle { animation: wiggle 2.6s ease-in-out infinite; }
+
+    .cat-card { transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease; }
+    .cat-card:active { transform: scale(0.92); }
+    .cat-card.selected {
+      background: linear-gradient(135deg, #fff0f6 0%, #eef7ff 100%);
+      border: 2px solid #ff9ec4;
+      box-shadow: 0 6px 18px rgba(255, 143, 189, 0.32);
+    }
+    .pill-btn { transition: all 0.16s ease; }
+    .pill-btn.active {
+      background: linear-gradient(135deg, #ff8fab, #7ec8ff);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(255, 143, 171, 0.35);
+      transform: translateY(-1px);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div class="max-w-md mx-auto px-4 pt-5">
+    <header class="flex items-center justify-between mb-4">
+      <div>
+        <h1 class="font-cute text-3xl text-pink-500 drop-shadow-sm flex items-center gap-1.5">
+          <span>Yunyi记账本</span>
+          <span class="text-2xl anim-hop inline-block">🐾</span>
+        </h1>
+        <p class="text-xs text-purple-500/80 font-semibold mt-0.5">当前币种：日元 (JPY) ✨</p>
+      </div>
+      <button onclick="exportData()" class="glass text-xs font-bold text-sky-600 px-3 py-1.5 rounded-full hover:bg-white transition">
+        📤 备份数据
+      </button>
+    </header>
+
+    <section class="glass rounded-3xl p-4 mb-4 flex items-center justify-between">
+      <div>
+        <div class="text-xs font-bold text-purple-400 mb-0.5">本月总支出 (<span id="current-month-label"></span>)</div>
+        <div class="font-cute text-3xl text-slate-700 tracking-wide"><span id="month-total">¥0</span></div>
+      </div>
+      <div class="text-right">
+        <div class="text-xs font-bold text-pink-400">本月笔数</div>
+        <div class="font-cute text-2xl text-pink-500"><span id="month-count">0</span> <span class="text-sm">笔</span></div>
+      </div>
+    </section>
+
+    <div id="view-record">
+      <div class="flex items-center justify-between mb-2 px-1">
+        <span class="font-cute text-lg text-slate-700">1. 选一只小动物分类</span>
+        <span class="text-xs text-purple-400 font-semibold" id="selected-cat-badge">已选：衣</span>
+      </div>
+      <div id="category-grid" class="grid grid-cols-5 gap-2.5 mb-4"></div>
+
+      <section class="glass rounded-3xl p-4 mb-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="font-cute text-base text-slate-700 flex items-center gap-1">
+            <span>2. 选个小项目</span>
+            <span id="sub-cat-title" class="text-pink-500"></span>
+          </span>
+          <button onclick="addSubCategory()" class="text-xs font-bold text-sky-600 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full hover:bg-sky-100">
+            + 自定义
+          </button>
+        </div>
+
+        <div id="sub-category-list" class="flex flex-wrap gap-2 mb-4"></div>
+
+        <div class="grid grid-cols-2 gap-2.5 mb-3">
+          <div>
+            <label class="block text-xs font-bold text-purple-400 mb-1">金额 (JPY / ¥)</label>
+            <input id="amount-input" type="number" step="1" min="1" inputmode="numeric" placeholder="0"
+              class="w-full rounded-2xl border-2 border-pink-200/80 bg-white/90 px-3 py-2 text-lg font-extrabold text-pink-500 focus:outline-none focus:border-pink-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-purple-400 mb-1">日期</label>
+            <input id="date-input" type="date"
+              class="w-full rounded-2xl border-2 border-sky-200/80 bg-white/90 px-3 py-2.5 text-sm font-bold text-slate-600 focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
+
+        <input id="note-input" type="text" placeholder="写点小备注（比如品牌、店名、心情）~"
+          class="w-full rounded-2xl border-2 border-purple-100 bg-white/90 px-3 py-2 text-sm text-slate-600 mb-3.5 focus:outline-none focus:border-purple-300" />
+
+        <button onclick="saveRecord()"
+          class="w-full font-cute text-xl text-white py-3 rounded-2xl shadow-lg active:scale-95 transition"
+          style="background: linear-gradient(135deg, #ff8fab 0%, #8ac6ff 100%);">
+          记下来啦！✨
+        </button>
+      </section>
+    </div>
+
+    <div id="view-list" class="hidden space-y-3">
+      <section class="glass rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-cute text-lg text-slate-700">账单筛选与总和</span>
+          <div class="flex items-center gap-2">
+            <select id="month-filter" onchange="onFilterChange()"
+              class="rounded-full border border-pink-200 bg-white/90 px-3 py-1 text-xs font-bold text-slate-600 focus:outline-none focus:border-pink-400">
+            </select>
+            <button onclick="clearAllRecords()" class="text-xs text-rose-400 font-bold hover:text-rose-500">清空全部</button>
+          </div>
+        </div>
+
+        <div id="filter-category-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <div class="rounded-2xl bg-white/75 border border-pink-100 p-3 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-purple-400" id="filter-summary-label">全部历史 · 全部分类</div>
+            <div class="font-cute text-2xl text-pink-500 mt-0.5" id="filter-summary-total">¥0</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-bold text-sky-500" id="filter-summary-count">0 笔</div>
+            <div class="text-[11px] text-slate-400 mt-0.5" id="filter-summary-share">占该时段 0%</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="glass rounded-3xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-cute text-base text-slate-700">各分类总和</span>
+          <span class="text-[11px] text-slate-400">点击可筛选</span>
+        </div>
+        <div id="category-breakdown" class="space-y-2"></div>
+      </section>
+
+      <div id="record-list" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 w-[92%] max-w-md glass rounded-full px-4 py-2 flex items-center justify-around shadow-xl">
+    <button id="tab-record" onclick="switchTab('record')" class="font-cute text-base px-5 py-1.5 rounded-full bg-gradient-to-r from-pink-400 to-sky-400 text-white shadow">
+      ✏️ 记一笔
+    </button>
+    <button id="tab-list" onclick="switchTab('list')" class="font-cute text-base px-5 py-1.5 rounded-full text-slate-500 hover:text-pink-500">
+      📖 账单本
+    </button>
+  </nav>
+
+  <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 bg-slate-800/85 text-white text-sm font-bold px-4 py-2 rounded-full opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+  <script>
+    const CURRENCY = 'JPY';
+    const DEFAULT_CATEGORIES = [
+      { id: 'clothes', name: '衣', animal: '🐰', anim: 'anim-hop', subs: ['外衣', '内搭/上衣', '裤子/裙子', '内衣', '睡衣', '鞋', '袜子', '包包', '配饰'] },
+      { id: 'food', name: '食', animal: '🐼', anim: 'anim-sway', subs: ['早餐', '午餐', '晚餐', '咖啡/奶茶', '零食/甜点', '生鲜买菜', '聚餐'] },
+      { id: 'housing', name: '住', animal: '🐨', anim: 'anim-float', subs: ['房租', '水费', '电费', '燃气费', '网费/话费', '日用品', '家居'] },
+      { id: 'transport', name: '行', animal: '🦊', anim: 'anim-hop', subs: ['电车/地铁', '打车', '新干线', '单车', '加油/充电', '停车费'] },
+      { id: 'beauty', name: '美容', animal: '🐱', anim: 'anim-wiggle', subs: ['理发/造型', '染烫护理', '美甲', '美睫', '美容院', 'SPA/按摩', '脱毛'] },
+      { id: 'makeup', name: '化妆品', animal: '🦋', anim: 'anim-flutter', subs: ['底妆/粉底', '眼妆', '口红/唇釉', '眉部', '腮红/修容', '卸妆', '香水', '美妆工具'] },
+      { id: 'skincare', name: '护肤品', animal: '🦭', anim: 'anim-squish', subs: ['洁面', '化妆水', '精华', '乳液/面霜', '眼霜', '防晒', '面膜', '身体乳', '护发'] },
+      { id: 'fun', name: '娱乐', animal: '🐶', anim: 'anim-wiggle', subs: ['电影/演出', '演唱会', '游戏/充值', '会员订阅', '书刊', '健身/运动', '潮玩'] },
+      { id: 'travel', name: '旅行', animal: '🐧', anim: 'anim-sway', subs: ['机票/大交通', '酒店/住宿', '当地交通', '景点门票', '旅行餐饮', '伴手礼', '签证/保险'] },
+      { id: 'others', name: 'Others', animal: '🐻', anim: 'anim-squish', subs: ['医疗/药品', '保险', '人情/礼物', '学习/考试', '手续费', '其他'] }
+    ];
+
+    const STORAGE_CATS = 'cute_tracker_cats_jpy_v1';
+    const STORAGE_RECORDS = 'cute_tracker_records_jpy_v1';
+
+    let categories = JSON.parse(localStorage.getItem(STORAGE_CATS)) || DEFAULT_CATEGORIES;
+    let records = JSON.parse(localStorage.getItem(STORAGE_RECORDS)) || [];
+    let selectedCatId = categories[0].id;
+    let selectedSub = categories[0].subs[0];
+
+    let filterMonth = 'ALL';
+    let filterCatId = 'ALL';
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const thisMonthStr = todayStr.slice(0, 7);
+    document.getElementById('date-input').value = todayStr;
+    document.getElementById('current-month-label').textContent = thisMonthStr;
+
+    const formatJPY = (num) => '¥' + Math.round(Number(num) || 0).toLocaleString('ja-JP');
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 1800);
+    }
+
+    function saveCats() { localStorage.setItem(STORAGE_CATS, JSON.stringify(categories)); }
+    function saveRecordsToStorage() { localStorage.setItem(STORAGE_RECORDS, JSON.stringify(records)); }
+
+    function renderCategories() {
+      const grid = document.getElementById('category-grid');
+      grid.innerHTML = '';
+      categories.forEach(cat => {
+        const isSel = cat.id === selectedCatId;
+        const btn = document.createElement('button');
+        btn.className = `cat-card glass rounded-2xl py-2 px-1 flex flex-col items-center justify-center ${isSel ? 'selected' : ''}`;
+        btn.onclick = () => {
+          selectedCatId = cat.id;
+          selectedSub = cat.subs[0] || cat.name;
+          renderCategories();
+          renderSubCategories();
+        };
+        btn.innerHTML = `
+          <span class="text-2xl inline-block ${cat.anim}">${cat.animal}</span>
+          <span class="font-cute text-xs mt-1 text-slate-700">${cat.name}</span>
+        `;
+        grid.appendChild(btn);
+      });
+      const current = categories.find(c => c.id === selectedCatId);
+      document.getElementById('selected-cat-badge').textContent = `已选：${current.name}`;
+      document.getElementById('sub-cat-title').textContent = `(${current.animal} ${current.name})`;
+    }
+
+    function renderSubCategories() {
+      const wrap = document.getElementById('sub-category-list');
+      wrap.innerHTML = '';
+      const current = categories.find(c => c.id === selectedCatId);
+      current.subs.forEach(sub => {
+        const btn = document.createElement('button');
+        const active = sub === selectedSub;
+        btn.className = `pill-btn text-xs font-bold px-3 py-1.5 rounded-full border ${active ? 'active' : 'bg-white/80 text-slate-600 border-pink-100'}`;
+        btn.textContent = sub;
+        btn.onclick = () => { selectedSub = sub; renderSubCategories(); };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function addSubCategory() {
+      const current = categories.find(c => c.id === selectedCatId);
+      const name = prompt(`给「${current.name}」新增一个小项目名称：`);
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      if (!current.subs.includes(clean)) { current.subs.push(clean); saveCats(); }
+      selectedSub = clean;
+      renderSubCategories();
+      showToast(`已添加「${clean}」✨`);
+    }
+
+    function saveRecord() {
+      const amt = Math.round(parseFloat(document.getElementById('amount-input').value));
+      const date = document.getElementById('date-input').value || todayStr;
+      const note = document.getElementById('note-input').value.trim();
+
+      if (isNaN(amt) || amt <= 0) { showToast('先输入一个大于 0 的日元金额呀～'); return; }
+
+      const cat = categories.find(c => c.id === selectedCatId);
+      records.unshift({
+        id: Date.now(),
+        currency: CURRENCY,
+        catId: cat.id,
+        catName: cat.name,
+        animal: cat.animal,
+        sub: selectedSub || cat.name,
+        amount: amt,
+        date,
+        note
+      });
+      records.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+      saveRecordsToStorage();
+
+      document.getElementById('amount-input').value = '';
+      document.getElementById('note-input').value = '';
+      updateSummary();
+      renderListView();
+      showToast(`${cat.animal} 记好啦！${formatJPY(amt)}`);
+    }
+
+    function updateSummary() {
+      const monthRecs = records.filter(r => r.date.startsWith(thisMonthStr));
+      const total = monthRecs.reduce((s, r) => s + r.amount, 0);
+      document.getElementById('month-total').textContent = formatJPY(total);
+      document.getElementById('month-count').textContent = monthRecs.length;
+    }
+
+    function syncMonthOptions() {
+      const select = document.getElementById('month-filter');
+      const months = Array.from(new Set(records.map(r => r.date.slice(0, 7)))).sort((a, b) => b.localeCompare(a));
+      if (!months.includes(thisMonthStr)) months.unshift(thisMonthStr);
+      if (filterMonth !== 'ALL' && !months.includes(filterMonth)) filterMonth = 'ALL';
+
+      select.innerHTML = `<option value="ALL">全部历史</option>` +
+        months.map(m => `<option value="${m}">${m}${m === thisMonthStr ? ' (本月)' : ''}</option>`).join('');
+      select.value = filterMonth;
+    }
+
+    function renderFilterBar() {
+      const bar = document.getElementById('filter-category-bar');
+      const allActive = filterCatId === 'ALL';
+      let html = `
+        <button onclick="setFilterCat('ALL')"
+          class="pill-btn shrink-0 text-xs font-bold px-3 py-1.5 rounded-full border ${allActive ? 'active' : 'bg-white/80 text-slate-600 border-pink-100'}">
+          🐾 全部
+        </button>
+      `;
+      categories.forEach(cat => {
+        const active = filterCatId === cat.id;
+        html += `
+          <button onclick="setFilterCat('${cat.id}')"
+            class="pill-btn shrink-0 text-xs font-bold px-3 py-1.5 rounded-full border ${active ? 'active' : 'bg-white/80 text-slate-600 border-pink-100'}">
+            ${cat.animal} ${cat.name}
+          </button>
+        `;
+      });
+      bar.innerHTML = html;
+    }
+
+    function setFilterCat(catId) {
+      filterCatId = catId;
+      renderListView();
+    }
+
+    function onFilterChange() {
+      filterMonth = document.getElementById('month-filter').value;
+      renderListView();
+    }
+
+    function renderListView() {
+      syncMonthOptions();
+      renderFilterBar();
+
+      const periodRecs = filterMonth === 'ALL'
+        ? records
+        : records.filter(r => r.date.startsWith(filterMonth));
+
+      const periodTotal = periodRecs.reduce((s, r) => s + r.amount, 0);
+
+      const filteredRecs = filterCatId === 'ALL'
+        ? periodRecs
+        : periodRecs.filter(r => r.catId === filterCatId);
+
+      const filteredTotal = filteredRecs.reduce((s, r) => s + r.amount, 0);
+      const periodLabel = filterMonth === 'ALL' ? '全部历史' : filterMonth;
+      const catObj = categories.find(c => c.id === filterCatId);
+      const catLabel = catObj ? `${catObj.animal} ${catObj.name}` : '全部分类';
+
+      document.getElementById('filter-summary-label').textContent = `${periodLabel} · ${catLabel}`;
+      document.getElementById('filter-summary-total').textContent = formatJPY(filteredTotal);
+      document.getElementById('filter-summary-count').textContent = `${filteredRecs.length} 笔`;
+      const share = periodTotal > 0 ? Math.round((filteredTotal / periodTotal) * 100) : 0;
+      document.getElementById('filter-summary-share').textContent = `占该时段 ${share}%`;
+
+      const breakdownEl = document.getElementById('category-breakdown');
+      const stats = categories.map(cat => {
+        const items = periodRecs.filter(r => r.catId === cat.id);
+        const sum = items.reduce((s, r) => s + r.amount, 0);
+        return { ...cat, sum, count: items.length };
+      }).filter(s => s.sum > 0).sort((a, b) => b.sum - a.sum);
+
+      if (stats.length === 0) {
+        breakdownEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-2">这个时段还没有消费记录哦</div>`;
+      } else {
+        breakdownEl.innerHTML = stats.map(s => {
+          const pct = periodTotal > 0 ? Math.round((s.sum / periodTotal) * 100) : 0;
+          const active = filterCatId === s.id;
+          return `
+            <button onclick="setFilterCat('${s.id}')"
+              class="w-full text-left rounded-2xl px-3 py-2 transition ${active ? 'bg-pink-100/80 ring-1 ring-pink-300' : 'bg-white/60 hover:bg-white/90'}">
+              <div class="flex items-center justify-between text-xs font-bold mb-1">
+                <span class="text-slate-700">${s.animal} ${s.name} <span class="text-slate-400 font-normal">(${s.count}笔 · ${pct}%)</span></span>
+                <span class="text-pink-500 font-cute text-sm">${formatJPY(s.sum)}</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-purple-100 overflow-hidden">
+                <div class="h-full rounded-full" style="width:${pct}%; background: linear-gradient(90deg, #ff8fab, #8ac6ff);"></div>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const list = document.getElementById('record-list');
+      if (filteredRecs.length === 0) {
+        list.innerHTML = `<div class="glass rounded-3xl p-8 text-center text-slate-400 font-cute text-lg">该筛选条件下没有账单呢 🐾</div>`;
+        return;
+      }
+      list.innerHTML = '';
+      filteredRecs.forEach(r => {
+        const card = document.createElement('div');
+        card.className = 'glass rounded-2xl p-3 flex items-center justify-between';
+        card.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="text-2xl bg-white/80 w-10 h-10 rounded-xl flex items-center justify-center shadow-sm">${r.animal}</span>
+            <div>
+              <div class="font-bold text-slate-700 text-sm">${r.catName} · ${r.sub}</div>
+              <div class="text-xs text-slate-400">${r.date}${r.note ? ' · ' + r.note : ''}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="font-cute text-lg text-pink-500">-${formatJPY(r.amount)}</span>
+            <button onclick="deleteRecord(${r.id})" class="text-slate-300 hover:text-rose-400 text-xs font-bold">✕</button>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function deleteRecord(id) {
+      records = records.filter(r => r.id !== id);
+      saveRecordsToStorage();
+      updateSummary();
+      renderListView();
+    }
+
+    function clearAllRecords() {
+      if (confirm('确定要清空所有账单记录吗？（小项目分类会保留）')) {
+        records = [];
+        saveRecordsToStorage();
+        updateSummary();
+        renderListView();
+        showToast('已清空所有账单');
+      }
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify({ currency: CURRENCY, categories, records }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Yunyi记账本_JPY备份_${todayStr}.json`;
+      a.click();
+      showToast('日元备份已下载到本地！');
+    }
+
+    function switchTab(tab) {
+      const isRec = tab === 'record';
+      document.getElementById('view-record').classList.toggle('hidden', !isRec);
+      document.getElementById('view-list').classList.toggle('hidden', isRec);
+      const tRec = document.getElementById('tab-record');
+      const tList = document.getElementById('tab-list');
+      if (isRec) {
+        tRec.className = 'font-cute text-base px-5 py-1.5 rounded-full bg-gradient-to-r from-pink-400 to-sky-400 text-white shadow';
+        tList.className = 'font-cute text-base px-5 py-1.5 rounded-full text-slate-500 hover:text-pink-500';
+      } else {
+        tList.className = 'font-cute text-base px-5 py-1.5 rounded-full bg-gradient-to-r from-pink-400 to-sky-400 text-white shadow';
+        tRec.className = 'font-cute text-base px-5 py-1.5 rounded-full text-slate-500 hover:text-pink-500';
+        renderListView();
+      }
+    }
+
+    renderCategories();
+    renderSubCategories();
+    updateSummary();
+    renderListView();
+  </script>
+</body>
+</html>
